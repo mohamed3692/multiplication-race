@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>سباق الجدول</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#dff3ff; --bg2:#fff7d6; --ink:#17324f; --muted:#5b748c;
+    --card:#ffffff; --line:#d7e9f5;
+    --red:#e63946; --red-d:#c12736; --blue:#2f80ed; --yellow:#ffb703;
+    --green:#22b573; --green-d:#178a57; --orange:#fb8500;
+    --shadow:0 10px 28px rgba(23,64,105,.16);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#10233a; --bg2:#17324f; --ink:#eef7ff; --muted:#a9c3da;
+      --card:#1b3656; --line:#2b4d73; --shadow:0 10px 28px rgba(0,0,0,.4); }
+  }
+  html,body{ margin:0; }
+  body{
+    font-family:"Baloo Bhaijaan 2","Segoe UI",Tahoma,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(560px 300px at 85% -60px, rgba(255,183,3,.35), transparent 65%),
+      linear-gradient(180deg,var(--bg),var(--bg2));
+    min-height:100dvh;
+    padding:12px 12px max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{ max-width:920px; margin:0 auto; display:flex; flex-direction:column; gap:10px; }
+
+  /* ---------- top bar ---------- */
+  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  h1{ margin:0; font-size:clamp(24px,5.4vw,36px); font-weight:800; line-height:1.15; display:flex; align-items:center; gap:8px; }
+  h1 .flag{ width:30px; height:30px; flex:none; }
+  .top-actions{ display:flex; gap:8px; }
+  .icon-btn{
+    width:44px; height:44px; min-height:44px; border-radius:14px; border:2px solid var(--line);
+    background:var(--card); color:var(--ink); font-size:20px; cursor:pointer;
+    display:grid; place-items:center; box-shadow:0 3px 0 rgba(23,64,105,.12);
+  }
+  .icon-btn:active{ transform:translateY(2px); box-shadow:none; }
+  .icon-btn svg{ width:22px; height:22px; }
+
+  /* ---------- HUD ---------- */
+  .hud{ display:flex; gap:8px; flex-wrap:wrap; }
+  .hud .chip{
+    flex:1 1 70px; background:var(--card); border:2px solid var(--line); border-radius:16px;
+    padding:4px 8px; text-align:center; line-height:1.2;
+  }
+  .hud .chip b{ display:block; font-size:20px; font-weight:800; }
+  .hud .chip span{ font-size:13px; color:var(--muted); font-weight:600; }
+  .hud .chip.hot{ border-color:var(--orange); background:linear-gradient(180deg,#fff3e0,#ffe3c2); color:#7a3c00; }
+  .hud .chip.hot span{ color:#a35a12; }
+
+  /* ---------- scene / track ---------- */
+  .scene{
+    position:relative; border-radius:24px; overflow:hidden; box-shadow:var(--shadow);
+    border:3px solid rgba(255,255,255,.7);
+    direction:ltr;
+  }
+  .sky{
+    position:relative; height:76px;
+    background:linear-gradient(180deg,#4db8ff 0%,#8fd8ff 60%,#c9efff 100%);
+  }
+  .sun{
+    position:absolute; top:8px; right:26px; width:44px; height:44px; border-radius:50%;
+    background:radial-gradient(circle at 38% 38%,#fff3b0,#ffd60a 65%,#ffb703);
+    box-shadow:0 0 0 8px rgba(255,214,10,.25), 0 0 34px rgba(255,183,3,.75);
+  }
+  .cloud{ position:absolute; width:74px; height:24px; background:#fff; border-radius:999px; opacity:.95;
+    animation:drift 26s linear infinite; }
+  .cloud::before,.cloud::after{ content:""; position:absolute; background:#fff; border-radius:50%; }
+  .cloud::before{ width:34px; height:34px; top:-16px; left:12px; }
+  .cloud::after{ width:24px; height:24px; top:-10px; right:12px; }
+  .cloud.c1{ top:26px; left:-90px; }
+  .cloud.c2{ top:12px; left:-90px; transform:scale(.7); animation-duration:38s; animation-delay:-18s; }
+  @keyframes drift{ to{ transform:translateX(calc(100vw + 220px)); } }
+  .cloud.c2{ animation-name:drift2; }
+  @keyframes drift2{ from{ transform:scale(.7) translateX(0);} to{ transform:scale(.7) translateX(calc(100vw + 260px)); } }
+  .hills{ position:absolute; bottom:-2px; left:0; width:100%; height:34px; display:block; }
+  .bunting{ position:absolute; top:0; left:0; width:62%; height:26px; }
+
+  .grass{ height:14px; background:repeating-linear-gradient(90deg,#3fbf5a 0 26px,#35ad4e 26px 52px); }
+  .asphalt{ position:relative; background:linear-gradient(180deg,#4a5568,#39445a 55%,#313c50); }
+  .lane{ position:relative; height:64px; }
+  .lane + .lane{ border-top:3px dashed rgba(255,255,255,.55); }
+  .scene.racing .lane{
+    background-image:repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 46px, transparent 46px 92px);
+    animation:roadmove .45s linear infinite;
+  }
+  @keyframes roadmove{ to{ background-position-x:-92px; } }
+  .start-line,.finish-line{
+    position:absolute; top:0; bottom:0; width:16px; z-index:1;
+    background:repeating-conic-gradient(#fff 0 25%, #222 0 50%) 0 0/16px 16px;
+  }
+  .start-line{ left:6px; opacity:.5; }
+  .finish-line{ right:6px; box-shadow:-3px 0 0 rgba(0,0,0,.25); }
+  .finish-flag{
+    position:absolute; right:2px; top:-34px; z-index:3; width:30px; height:34px;
+  }
+
+  .car-wrap{
+    position:absolute; top:50%; width:104px; z-index:2;
+    left:calc(10px + (100% - 132px) * var(--p,0) / 100);
+    transform:translateY(-52%);
+    will-change:left;
+  }
+  .car-wrap svg{ width:100%; height:auto; display:block; overflow:visible; }
+  .car-name{
+    position:absolute; top:-17px; left:50%; transform:translateX(-50%);
+    font-family:"Baloo Bhaijaan 2",sans-serif; font-size:12.5px; font-weight:800; line-height:1;
+    background:rgba(255,255,255,.94); color:#17324f; padding:3px 9px 4px; border-radius:999px;
+    border:2px solid var(--car); white-space:nowrap; direction:rtl;
+  }
+  .wheel{ transform-box:fill-box; transform-origin:center; }
+  .scene.racing .wheel{ animation:spin .38s linear infinite; }
+  .car-wrap.boost .wheel{ animation-duration:.16s; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .scene.racing .car-body{ animation:bob .28s ease-in-out infinite alternate; }
+  @keyframes bob{ from{ transform:translateY(0);} to{ transform:translateY(-1.6px);} }
+  .puff{
+    position:absolute; left:-6px; bottom:6px; width:12px; height:12px; border-radius:50%;
+    background:rgba(255,255,255,.85); opacity:0; pointer-events:none;
+  }
+  .car-wrap.boost .puff{ animation:puff .5s ease-out infinite; }
+  .car-wrap.boost .puff.p2{ animation-delay:.16s; bottom:12px; }
+  .car-wrap.boost .puff.p3{ animation-delay:.32s; bottom:2px; }
+  @keyframes puff{
+    0%{ opacity:.9; transform:translate(0,0) scale(.6); }
+    100%{ opacity:0; transform:translate(-34px,-8px) scale(1.9); }
+  }
+  .flames{
+    position:absolute; left:-26px; bottom:7px; width:28px; height:14px; opacity:0; pointer-events:none;
+    background:linear-gradient(270deg,#ffd60a,#fb8500 55%,transparent);
+    clip-path:polygon(100% 15%, 55% 0, 78% 50%, 55% 100%, 100% 85%, 30% 50%);
+  }
+  .car-wrap.boost .flames{ opacity:1; animation:flick .12s ease-in-out infinite alternate; }
+  @keyframes flick{ from{ transform:scaleX(.8);} to{ transform:scaleX(1.2);} }
+
+  .countdown{
+    position:absolute; inset:0; z-index:6; display:none; place-items:center;
+    background:rgba(16,42,72,.28);
+  }
+  .countdown.show{ display:grid; }
+  .countdown b{
+    font-size:clamp(64px,16vw,110px); font-weight:800; color:#fff; line-height:1;
+    text-shadow:0 6px 0 rgba(0,0,0,.25), 0 0 44px rgba(255,183,3,.8);
+    animation:pop .55s ease both; direction:rtl;
+  }
+  @keyframes pop{ 0%{ transform:scale(.4); opacity:0;} 45%{ transform:scale(1.18); opacity:1;} 100%{ transform:scale(1);} }
+
+  .toast{
+    position:absolute; z-index:7; top:44%; left:50%; transform:translate(-50%,-50%) scale(.7);
+    font-size:clamp(26px,6.5vw,40px); font-weight:800; color:#fff; direction:rtl; text-align:center;
+    padding:6px 26px 10px; border-radius:999px; opacity:0; pointer-events:none; white-space:nowrap;
+    text-shadow:0 2px 0 rgba(0,0,0,.2);
+  }
+  .toast.show{ animation:toastpop 1s ease both; }
+  .toast.good{ background:linear-gradient(180deg,#2ed38a,#178a57); box-shadow:0 10px 26px rgba(23,138,87,.5); }
+  .toast.bad{ background:linear-gradient(180deg,#ff6b6b,#c12736); box-shadow:0 10px 26px rgba(193,39,54,.5); }
+  @keyframes toastpop{
+    0%{ opacity:0; transform:translate(-50%,-50%) scale(.6) rotate(-3deg); }
+    22%{ opacity:1; transform:translate(-50%,-50%) scale(1.08) rotate(1deg); }
+    38%{ transform:translate(-50%,-50%) scale(1); }
+    78%{ opacity:1; }
+    100%{ opacity:0; transform:translate(-50%,-64%) scale(1); }
+  }
+  .confetti{ position:absolute; inset:0; z-index:8; pointer-events:none; overflow:hidden; }
+  .confetti i{ position:absolute; top:-14px; width:9px; height:14px; border-radius:2px; animation:fall linear both; }
+  @keyframes fall{ to{ transform:translateY(420px) rotate(640deg); opacity:.15; } }
+
+  /* ---------- panels ---------- */
+  .panel{
+    background:var(--card); border:2px solid var(--line); border-radius:24px;
+    box-shadow:var(--shadow); padding:16px;
+  }
+  .hidden{ display:none !important; }
+
+  .how{ display:flex; gap:8px; margin:0 0 14px; padding:0; list-style:none; }
+  .how li{
+    flex:1; text-align:center; font-size:14.5px; font-weight:700; line-height:1.35;
+    background:linear-gradient(180deg,rgba(77,184,255,.14),rgba(77,184,255,.05));
+    border:2px dashed rgba(47,128,237,.35); border-radius:16px; padding:8px 4px;
+  }
+  .how li b{
+    display:grid; place-items:center; width:26px; height:26px; margin:0 auto 3px;
+    background:var(--blue); color:#fff; border-radius:50%; font-size:15px;
+  }
+  .pick-label{ font-size:19px; font-weight:800; margin:0 0 10px; text-align:center; }
+  .tables{ display:grid; grid-template-columns:repeat(5,1fr); gap:9px; margin-bottom:14px; }
+  .table-btn{
+    min-height:56px; border-radius:16px; border:3px solid var(--line); background:var(--card);
+    color:var(--ink); font-family:inherit; font-size:22px; font-weight:800; cursor:pointer;
+    box-shadow:0 4px 0 rgba(23,64,105,.14); transition:transform .08s;
+  }
+  .table-btn small{ display:block; font-size:12px; font-weight:700; color:var(--muted); line-height:1; }
+  .table-btn:active{ transform:translateY(3px); box-shadow:none; }
+  .table-btn.sel{
+    border-color:var(--orange); background:linear-gradient(180deg,#ffe9b8,#ffd60a); color:#6b4200;
+    box-shadow:0 4px 0 #d9930d; transform:scale(1.05);
+  }
+  .table-btn.sel small{ color:#8a5a00; }
+  .table-btn.all{ grid-column:span 2; font-size:20px; }
+
+  .big-btn{
+    display:flex; align-items:center; justify-content:center; gap:9px; width:100%;
+    min-height:64px; border:none; border-radius:20px; cursor:pointer;
+    font-family:inherit; font-size:26px; font-weight:800; color:#fff;
+    background:linear-gradient(180deg,#ff5964,var(--red) 55%,var(--red-d));
+    box-shadow:0 6px 0 #8f1d29, 0 14px 26px rgba(230,57,70,.35);
+    transition:transform .08s, box-shadow .08s;
+  }
+  .big-btn:active{ transform:translateY(5px); box-shadow:0 1px 0 #8f1d29; }
+  .big-btn.green{ background:linear-gradient(180deg,#2ed38a,var(--green) 55%,var(--green-d)); box-shadow:0 6px 0 #0f6640,0 14px 26px rgba(34,181,115,.35); }
+  .big-btn.green:active{ box-shadow:0 1px 0 #0f6640; }
+  .big-btn svg{ width:26px; height:26px; }
+
+  .credit{ text-align:center; margin-top:14px; font-size:15.5px; color:var(--muted); font-weight:600; line-height:1.5; }
+  .credit b{ color:var(--ink); }
+  .wa-chip{
+    display:inline-flex; align-items:center; gap:7px; margin-top:6px; min-height:44px;
+    background:#e7f9ee; color:#0d7a43; border:2px solid #9fe3bb; border-radius:999px;
+    padding:6px 16px; font-weight:800; font-size:17px; text-decoration:none; direction:ltr;
+  }
+  .wa-chip svg{ width:20px; height:20px; fill:#1ebe5d; }
+  @media (prefers-color-scheme: dark){ .wa-chip{ background:#123528; color:#7fe6ae; border-color:#1f5c40; } }
+
+  /* ---------- question ---------- */
+  .q-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .q-table{
+    background:linear-gradient(180deg,#ffe9b8,#ffd60a); color:#6b4200; font-weight:800;
+    border-radius:999px; padding:3px 14px 5px; font-size:15px; border:2px solid #f2b705;
+  }
+  .nitro{ flex:1; max-width:210px; }
+  .nitro span{ font-size:12.5px; font-weight:800; color:var(--muted); display:block; line-height:1.1; }
+  .nitro-bar{ height:12px; border-radius:999px; background:var(--line); overflow:hidden; border:2px solid var(--line); }
+  .nitro-fill{ height:100%; width:0%; border-radius:999px;
+    background:linear-gradient(90deg,#ffd60a,#fb8500,#e63946); transition:width .12s linear; }
+  .question{
+    text-align:center; font-size:clamp(46px,12vw,68px); font-weight:800; line-height:1.25;
+    margin:2px 0 12px; direction:ltr; letter-spacing:1px;
+  }
+  .question .qm{ color:var(--orange); }
+  .answers{ display:grid; grid-template-columns:1fr 1fr; gap:11px; }
+  .ans{
+    min-height:70px; border-radius:19px; border:3px solid var(--line); background:var(--card);
+    color:var(--ink); font-family:inherit; font-size:32px; font-weight:800; cursor:pointer;
+    box-shadow:0 5px 0 rgba(23,64,105,.16); transition:transform .08s, background .15s, border-color .15s;
+  }
+  .ans:active:not(:disabled){ transform:translateY(4px); box-shadow:none; }
+  .ans:disabled{ cursor:default; opacity:1; }
+  .ans.correct{ background:linear-gradient(180deg,#2ed38a,#178a57); border-color:#0f6640; color:#fff; box-shadow:0 5px 0 #0f6640; animation:wiggle .4s ease; }
+  .ans.wrong{ background:linear-gradient(180deg,#ff6b6b,#c12736); border-color:#8f1d29; color:#fff; box-shadow:0 5px 0 #8f1d29; animation:shake .4s ease; }
+  .ans.dim{ opacity:.45; }
+  @keyframes wiggle{ 0%,100%{transform:scale(1);} 40%{transform:scale(1.07) rotate(-1deg);} 70%{transform:scale(1.04) rotate(1deg);} }
+  @keyframes shake{ 0%,100%{transform:translateX(0);} 25%{transform:translateX(-6px);} 55%{transform:translateX(6px);} 80%{transform:translateX(-3px);} }
+  .feedback{ min-height:30px; text-align:center; font-size:19px; font-weight:800; margin-top:11px; }
+  .feedback.good{ color:var(--green-d); } .feedback.bad{ color:var(--red-d); }
+  @media (prefers-color-scheme: dark){ .feedback.good{ color:#4be3a2; } .feedback.bad{ color:#ff8f99; } }
+
+  /* ---------- result ---------- */
+  .result{ text-align:center; }
+  .trophy{ width:92px; height:92px; margin:0 auto 2px; animation:bounce 1s ease infinite alternate; }
+  @keyframes bounce{ from{ transform:translateY(0) rotate(-2deg);} to{ transform:translateY(-9px) rotate(2deg);} }
+  .result h2{ margin:0; font-size:clamp(30px,7.5vw,42px); font-weight:800; line-height:1.25; }
+  .result .sub{ margin:2px 0 14px; color:var(--muted); font-size:17.5px; font-weight:600; }
+  .stats{ display:grid; grid-template-columns:repeat(4,1fr); gap:9px; margin-bottom:15px; }
+  .stats div{ background:linear-gradient(180deg,rgba(77,184,255,.15),rgba(77,184,255,.05));
+    border:2px solid var(--line); border-radius:16px; padding:7px 2px; }
+  .stats b{ display:block; font-size:23px; font-weight:800; line-height:1.15; }
+  .stats span{ font-size:13px; color:var(--muted); font-weight:700; }
+  .result-btns{ display:grid; grid-template-columns:1fr 1fr; gap:11px; }
+  .result-btns .big-btn{ font-size:21px; min-height:60px; }
+  .ghost-btn{
+    grid-column:1 / -1; min-height:50px; border-radius:16px; border:3px dashed var(--line);
+    background:transparent; color:var(--ink); font-family:inherit; font-size:18px; font-weight:800; cursor:pointer;
+  }
+  .ghost-btn:active{ transform:translateY(2px); }
+  .share-note{ min-height:24px; font-size:15px; font-weight:700; color:var(--green-d); margin-top:8px; }
+  @media (prefers-color-scheme: dark){ .share-note{ color:#4be3a2; } }
+  .cta{
+    margin-top:12px; border-radius:18px; padding:12px 14px; line-height:1.55;
+    background:linear-gradient(180deg,rgba(255,214,10,.22),rgba(251,133,0,.14));
+    border:2px solid rgba(251,133,0,.4); font-size:16.5px; font-weight:700;
+  }
+  .cta .wa-chip{ margin-top:8px; }
+
+  @media (max-width:480px){
+    .lane{ height:58px; }
+    .car-wrap{ width:88px; left:calc(8px + (100% - 112px) * var(--p,0) / 100); }
+    .sky{ height:64px; }
+    .stats{ grid-template-columns:repeat(2,1fr); }
+    .how li{ font-size:13.5px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .cloud,.scene.racing .wheel,.scene.racing .car-body,.scene.racing .lane,
+    .trophy,.car-wrap.boost .puff,.car-wrap.boost .flames{ animation:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <h1>
+      <svg class="flag" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 30V3" stroke="#8a5a00" stroke-width="3" stroke-linecap="round"/><path d="M7 4c5-2.4 8 2 12 0 3-1.5 6-.8 7 0v11c-1-.8-4-1.5-7 0-4 2-7-2.4-12 0z" fill="#fff" stroke="#17324f" stroke-width="1.6"/><path d="M7 4c2.5-1.2 4.6-.6 6.5.4v5.4c-1.9-1-4-1.6-6.5-.4zM20 4.6c1.9-.9 4.4-.9 6 .4v5.4c-1.6-1.3-4.1-1.3-6-.4zM13.5 10.2c2 1 4.2 1.6 6.5.6v5.4c-2.3 1-4.5.4-6.5-.6z" fill="#17324f"/></svg>
+      سباق الجدول
+    </h1>
+    <div class="top-actions">
+      <button class="icon-btn" id="soundBtn" type="button" aria-label="تشغيل أو كتم الصوت" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path class="snd-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+      </button>
+      <button class="icon-btn" id="restartBtn" type="button" aria-label="ابدأ من الأول">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="hud" aria-hidden="true">
+    <div class="chip"><b id="hudScore">0</b><span>النقاط</span></div>
+    <div class="chip"><b id="hudCorrect">0/0</b><span>إجابات صح</span></div>
+    <div class="chip" id="hudStreakChip"><b id="hudStreak">0</b><span>سلسلة الصح</span></div>
+    <div class="chip"><b id="hudTime">0</b><span>الثواني</span></div>
+  </div>
+
+  <!-- ======= race scene ======= -->
+  <div class="scene" id="scene">
+    <div class="sky">
+      <div class="sun"></div>
+      <div class="cloud c1"></div>
+      <div class="cloud c2"></div>
+      <svg class="bunting" viewBox="0 0 300 26" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 2 Q150 30 300 2" fill="none" stroke="#fff" stroke-width="2"/>
+        <g>
+          <path d="M18 7l13 2-8 12z" fill="#e63946"/><path d="M48 11l13 1-7 12z" fill="#ffd60a"/>
+          <path d="M80 14l13 0-6 12z" fill="#2f80ed"/><path d="M112 16l13 0-6 12z" fill="#22b573"/>
+          <path d="M144 17l13 0-6 12z" fill="#fb8500"/><path d="M176 16l13 0-7 12z" fill="#e63946"/>
+          <path d="M208 14l13 0-7 12z" fill="#ffd60a"/><path d="M240 11l13-1-7 12z" fill="#2f80ed"/>
+          <path d="M270 7l13-2-6 12z" fill="#22b573"/>
+        </g>
+      </svg>
+      <svg class="hills" viewBox="0 0 900 34" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 34 L0 22 Q140 2 300 18 Q450 32 600 14 Q760 -2 900 20 L900 34Z" fill="#57cc6e"/>
+        <path d="M0 34 L0 28 Q220 12 460 26 Q700 38 900 26 L900 34Z" fill="#3fbf5a"/>
+      </svg>
+    </div>
+    <div class="grass"></div>
+    <div class="asphalt" id="asphalt">
+      <div class="start-line"></div>
+      <div class="finish-line"></div>
+      <svg class="finish-flag" viewBox="0 0 30 34" aria-hidden="true"><path d="M4 33V2" stroke="#5b3a00" stroke-width="3" stroke-linecap="round"/><path d="M5 3c4-1.8 6.4 1.6 9.6 0C17 1.8 19.4 2.4 21 3v9c-1.6-.6-4-1.2-6.4 0-3.2 1.6-5.6-1.8-9.6 0z" fill="#fff" stroke="#222" stroke-width="1.3"/><path d="M5 3c2-.9 3.7-.5 5.2.3v4.4c-1.5-.8-3.2-1.2-5.2-.3zM15.4 3.4c1.5-.7 3.5-.7 5.6.6v4.4c-2.1-1.3-4.1-1.3-5.6-.6zM10.2 8c1.6.8 3.4 1.3 5.2.5v4.4c-1.8.8-3.6.3-5.2-.5z" fill="#222"/></svg>
+
+      <!-- CPU car 1 (top lane) -->
+      <div class="lane">
+        <div class="car-wrap" id="carCpu1" style="--car:#2f80ed; --p:0">
+          <span class="car-name">برق</span>
+          <span class="puff"></span><span class="puff p2"></span><span class="puff p3"></span>
+          <svg viewBox="0 0 120 58" aria-hidden="true">
+            <ellipse cx="60" cy="54" rx="52" ry="4" fill="rgba(0,0,0,.28)"/>
+            <g class="car-body">
+              <rect x="2" y="9" width="24" height="6" rx="3" fill="#1b4f9c"/>
+              <rect x="9" y="14" width="6" height="15" rx="2" fill="#1b4f9c"/>
+              <path d="M8 39 Q9 29 26 27 L43 25 Q53 12 69 12 Q86 12 94 25 L107 29 Q116 31 115 39 L114 44 L105 44 A12 12 0 0 0 81 44 L45 44 A12 12 0 0 0 21 44 L11 44 Q7 44 8 39Z" fill="#2f80ed"/>
+              <path d="M49 25 Q57 15 68 15 Q80 15 87 25Z" fill="#cdefff" stroke="#1b4f9c" stroke-width="2"/>
+              <circle cx="66" cy="20" r="5.5" fill="#ffd166"/><path d="M66 14.5a5.5 5.5 0 0 1 5.5 5.5h-11a5.5 5.5 0 0 1 5.5-5.5z" fill="#e63946"/>
+              <path d="M14 36 Q60 31 112 36 L112 40 Q60 35 14 40Z" fill="#ffd60a"/>
+              <ellipse cx="110" cy="33" rx="4.5" ry="3" fill="#fff3b0"/>
+              <circle cx="36" cy="33" r="8" fill="#fff"/><text x="36" y="38" text-anchor="middle" font-size="12" font-weight="800" fill="#1b4f9c" font-family="inherit">2</text>
+            </g>
+            <g class="wheel"><circle cx="33" cy="45" r="10.5" fill="#222"/><circle cx="33" cy="45" r="5" fill="#cfd8e3"/><path d="M33 36v18M24 45h18M27 39l12 12M39 39L27 51" stroke="#8fa3b8" stroke-width="2.4"/></g>
+            <g class="wheel"><circle cx="93" cy="45" r="10.5" fill="#222"/><circle cx="93" cy="45" r="5" fill="#cfd8e3"/><path d="M93 36v18M84 45h18M87 39l12 12M99 39L87 51" stroke="#8fa3b8" stroke-width="2.4"/></g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- player car (middle lane) -->
+      <div class="lane">
+        <div class="car-wrap" id="carPlayer" style="--car:#e63946; --p:0">
+          <span class="car-name">أنت</span>
+          <span class="flames"></span>
+          <span class="puff"></span><span class="puff p2"></span><span class="puff p3"></span>
+          <svg viewBox="0 0 120 58" aria-hidden="true">
+            <ellipse cx="60" cy="54" rx="52" ry="4" fill="rgba(0,0,0,.28)"/>
+            <g class="car-body">
+              <rect x="2" y="9" width="24" height="6" rx="3" fill="#8f1d29"/>
+              <rect x="9" y="14" width="6" height="15" rx="2" fill="#8f1d29"/>
+              <path d="M8 39 Q9 29 26 27 L43 25 Q53 12 69 12 Q86 12 94 25 L107 29 Q116 31 115 39 L114 44 L105 44 A12 12 0 0 0 81 44 L45 44 A12 12 0 0 0 21 44 L11 44 Q7 44 8 39Z" fill="#e63946"/>
+              <path d="M49 25 Q57 15 68 15 Q80 15 87 25Z" fill="#cdefff" stroke="#8f1d29" stroke-width="2"/>
+              <circle cx="66" cy="20" r="5.5" fill="#ffd166"/><path d="M66 14.5a5.5 5.5 0 0 1 5.5 5.5h-11a5.5 5.5 0 0 1 5.5-5.5z" fill="#2f80ed"/>
+              <path d="M14 36 Q60 31 112 36 L112 40 Q60 35 14 40Z" fill="#fff"/>
+              <ellipse cx="110" cy="33" rx="4.5" ry="3" fill="#fff3b0"/>
+              <circle cx="36" cy="33" r="8" fill="#ffd60a"/><text x="36" y="38" text-anchor="middle" font-size="12" font-weight="800" fill="#8f1d29" font-family="inherit">1</text>
+            </g>
+            <g class="wheel"><circle cx="33" cy="45" r="10.5" fill="#222"/><circle cx="33" cy="45" r="5" fill="#cfd8e3"/><path d="M33 36v18M24 45h18M27 39l12 12M39 39L27 51" stroke="#8fa3b8" stroke-width="2.4"/></g>
+            <g class="wheel"><circle cx="93" cy="45" r="10.5" fill="#222"/><circle cx="93" cy="45" r="5" fill="#cfd8e3"/><path d="M93 36v18M84 45h18M87 39l12 12M99 39L87 51" stroke="#8fa3b8" stroke-width="2.4"/></g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- CPU car 2 (bottom lane) -->
+      <div class="lane">
+        <div class="car-wrap" id="carCpu2" style="--car:#ffb703; --p:0">
+          <span class="car-name">سريع</span>
+          <span class="puff"></span><span class="puff p2"></span><span class="puff p3"></span>
+          <svg viewBox="0 0 120 58" aria-hidden="true">
+            <ellipse cx="60" cy="54" rx="52" ry="4" fill="rgba(0,0,0,.28)"/>
+            <g class="car-body">
+              <rect x="2" y="9" width="24" height="6" rx="3" fill="#b97e04"/>
+              <rect x="9" y="14" width="6" height="15" rx="2" fill="#b97e04"/>
+              <path d="M8 39 Q9 29 26 27 L43 25 Q53 12 69 12 Q86 12 94 25 L107 29 Q116 31 115 39 L114 44 L105 44 A12 12 0 0 0 81 44 L45 44 A12 12 0 0 0 21 44 L11 44 Q7 44 8 39Z" fill="#ffb703"/>
+              <path d="M49 25 Q57 15 68 15 Q80 15 87 25Z" fill="#cdefff" stroke="#b97e04" stroke-width="2"/>
+              <circle cx="66" cy="20" r="5.5" fill="#ffd166"/><path d="M66 14.5a5.5 5.5 0 0 1 5.5 5.5h-11a5.5 5.5 0 0 1 5.5-5.5z" fill="#22b573"/>
+              <path d="M14 36 Q60 31 112 36 L112 40 Q60 35 14 40Z" fill="#e63946"/>
+              <ellipse cx="110" cy="33" rx="4.5" ry="3" fill="#fff3b0"/>
+              <circle cx="36" cy="33" r="8" fill="#fff"/><text x="36" y="38" text-anchor="middle" font-size="12" font-weight="800" fill="#b97e04" font-family="inherit">3</text>
+            </g>
+            <g class="wheel"><circle cx="33" cy="45" r="10.5" fill="#222"/><circle cx="33" cy="45" r="5" fill="#cfd8e3"/><path d="M33 36v18M24 45h18M27 39l12 12M39 39L27 51" stroke="#8fa3b8" stroke-width="2.4"/></g>
+            <g class="wheel"><circle cx="93" cy="45" r="10.5" fill="#222"/><circle cx="93" cy="45" r="5" fill="#cfd8e3"/><path d="M93 36v18M84 45h18M87 39l12 12M99 39L87 51" stroke="#8fa3b8" stroke-width="2.4"/></g>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div class="grass"></div>
+
+    <div class="countdown" id="countdown"><b id="countNum">3</b></div>
+    <div class="toast" id="toast"></div>
+    <div class="confetti" id="confetti"></div>
+  </div>
+
+  <!-- ======= start panel ======= -->
+  <section class="panel" id="startPanel">
+    <ol class="how">
+      <li><b>1</b>اختار الجدول</li>
+      <li><b>2</b>جاوب صح بسرعة</li>
+      <li><b>3</b>عربيتك تطير وتكسب</li>
+    </ol>
+    <p class="pick-label">عايز تتسابق في جدول كام؟</p>
+    <div class="tables" id="tables" role="group" aria-label="اختيار جدول الضرب"></div>
+    <button class="big-btn" id="startBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17l15-8.5z"/></svg>
+      يلا نبدأ السباق
+    </button>
+    <div class="credit">
+      لعبة من <b>مستر محمد</b> — رياضيات المرحلة الابتدائية<br/>
+      <a class="wa-chip" href="https://wa.me/201284868100" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2z"/></svg>
+        01284868100
+      </a>
+    </div>
+  </section>
+
+  <!-- ======= question panel ======= -->
+  <section class="panel hidden" id="quizPanel">
+    <div class="q-head">
+      <span class="q-table" id="qTable">جدول 7</span>
+      <div class="nitro">
+        <span>النايترو</span>
+        <div class="nitro-bar"><div class="nitro-fill" id="nitroFill"></div></div>
+      </div>
+    </div>
+    <div class="question" id="question" aria-live="polite">7 × 8 = <span class="qm">؟</span></div>
+    <div class="answers" id="answers"></div>
+    <div class="feedback" id="feedback" aria-live="polite"></div>
+  </section>
+
+  <!-- ======= result panel ======= -->
+  <section class="panel result hidden" id="resultPanel">
+    <svg class="trophy" id="trophySvg" viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M28 12h44v26a22 22 0 0 1-44 0z" fill="#ffd60a" stroke="#d9930d" stroke-width="3"/>
+      <path d="M28 18H14a14 14 0 0 0 16 16M72 18h14a14 14 0 0 1-16 16" fill="none" stroke="#d9930d" stroke-width="5" stroke-linecap="round"/>
+      <path d="M50 26l3.4 7 7.6 1-5.5 5.3 1.3 7.6L50 43.4l-6.8 3.5 1.3-7.6L39 34l7.6-1z" fill="#fff3b0" stroke="#d9930d" stroke-width="1.6"/>
+      <rect x="45" y="58" width="10" height="12" fill="#d9930d"/>
+      <rect x="32" y="70" width="36" height="8" rx="3" fill="#b97e04"/>
+      <rect x="26" y="78" width="48" height="9" rx="3" fill="#8a5a00"/>
+    </svg>
+    <h2 id="resultTitle">كسبت السباق!</h2>
+    <p class="sub" id="resultSub">إنت بطل جدول الضرب</p>
+    <div class="stats">
+      <div><b id="stScore">0</b><span>النقاط</span></div>
+      <div><b id="stCorrect">0/0</b><span>إجابات صح</span></div>
+      <div><b id="stStreak">0</b><span>أطول سلسلة</span></div>
+      <div><b id="stTime">0</b><span>ثانية</span></div>
+    </div>
+    <div class="result-btns">
+      <button class="big-btn green" id="againBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></svg>
+        العب تاني
+      </button>
+      <button class="big-btn" id="shareBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6 15.4 6.4M8.6 13.4l6.8 4.2"/></svg>
+        شارك نتيجتك
+      </button>
+      <button class="ghost-btn" id="changeTableBtn" type="button">غيّر الجدول</button>
+    </div>
+    <div class="share-note" id="shareNote" aria-live="polite"></div>
+    <div class="cta">
+      عايز ابنك يبقى بطل في جدول الضرب والرياضيات؟
+      دروس مع <b>مستر محمد</b> — كلّمه واتساب:<br/>
+      <a class="wa-chip" href="https://wa.me/201284868100" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2z"/></svg>
+        01284868100
+      </a>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var scene=$("scene"), carPlayer=$("carPlayer"), carCpu1=$("carCpu1"), carCpu2=$("carCpu2");
+  var startPanel=$("startPanel"), quizPanel=$("quizPanel"), resultPanel=$("resultPanel");
+  var hudScore=$("hudScore"), hudCorrect=$("hudCorrect"), hudStreak=$("hudStreak"),
+      hudStreakChip=$("hudStreakChip"), hudTime=$("hudTime");
+  var questionEl=$("question"), answersEl=$("answers"), feedbackEl=$("feedback"),
+      qTable=$("qTable"), nitroFill=$("nitroFill");
+  var countdownEl=$("countdown"), countNum=$("countNum"), toastEl=$("toast"), confettiEl=$("confetti");
+
+  var praise=["برافو عليك!","عاش يا بطل!","ممتاز!","إنت سريع أوي!","كده تمام!","رائع!"];
+  var selectedTable=0; /* 0 = all */
+  var state="idle"; /* idle | countdown | racing | finished */
+  var playerP=0, playerV=0, stallUntil=0;
+  var cpu=[{p:0,base:1.32,phase:0,el:carCpu1},{p:0,base:1.24,phase:2.4,el:carCpu2}];
+  var score=0, asked=0, correct=0, streak=0, bestStreak=0;
+  var raceStart=0, elapsed=0, qStart=0, locked=false, current=null, lastKey="";
+  var rafId=null, lastTs=0, timers=[];
+
+  /* ---------- table picker ---------- */
+  var tablesEl=$("tables");
+  function makeTableBtn(val,label,sub,extraClass){
+    var b=document.createElement("button");
+    b.type="button"; b.className="table-btn"+(extraClass?" "+extraClass:"");
+    b.innerHTML=label+(sub?"<small>"+sub+"</small>":"");
+    b.setAttribute("aria-pressed", val===selectedTable ? "true":"false");
+    if(val===selectedTable) b.classList.add("sel");
+    b.addEventListener("click",function(){
+      selectedTable=val; beep(660,.07,"sine",.12);
+      var all=tablesEl.querySelectorAll(".table-btn");
+      for(var i=0;i<all.length;i++){ all[i].classList.remove("sel"); all[i].setAttribute("aria-pressed","false"); }
+      b.classList.add("sel"); b.setAttribute("aria-pressed","true");
+    });
+    tablesEl.appendChild(b);
+  }
+  for(var t=2;t<=9;t++) makeTableBtn(t,String(t),"جدول","");
+  makeTableBtn(0,"الكل","من 2 لـ 9","all");
+
+  /* ---------- sound ---------- */
+  var audioCtx=null, soundOn=true;
+  function ensureAudio(){
+    if(!audioCtx){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(AC) audioCtx=new AC();
+    }
+    if(audioCtx && audioCtx.state==="suspended") audioCtx.resume();
+  }
+  function beep(freq,dur,type,vol,delay){
+    if(!soundOn) return;
+    ensureAudio();
+    if(!audioCtx) return;
+    var t0=audioCtx.currentTime+(delay||0);
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine"; o.frequency.setValueAtTime(freq,t0);
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol||.16,t0+.015);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0+dur+.05);
+  }
+  function sndCorrect(){ beep(659,.13,"triangle",.2); beep(880,.16,"triangle",.2,.09); beep(1319,.22,"triangle",.18,.18); }
+  function sndWrong(){ beep(220,.22,"sawtooth",.1); beep(165,.3,"sawtooth",.1,.13); }
+  function sndWin(){ [523,659,784,1047,784,1047].forEach(function(f,i){ beep(f,.24,"triangle",.2,i*.14); }); }
+  function sndLose(){ [392,330,262].forEach(function(f,i){ beep(f,.3,"triangle",.16,i*.2); }); }
+
+  $("soundBtn").addEventListener("click",function(){
+    soundOn=!soundOn;
+    this.setAttribute("aria-pressed",soundOn?"true":"false");
+    this.querySelector(".snd-waves").style.opacity=soundOn?"1":".25";
+    if(soundOn) beep(880,.1,"sine",.14);
+  });
+
+  /* ---------- helpers ---------- */
+  function later(fn,ms){ var id=setTimeout(fn,ms); timers.push(id); return id; }
+  function clearTimers(){ timers.forEach(clearTimeout); timers=[]; }
+  function rand(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var x=a[i];a[i]=a[j];a[j]=x; } return a; }
+  function setP(el,p){ el.style.setProperty("--p",Math.max(0,Math.min(100,p)).toFixed(2)); }
+  function showToast(text,good){
+    toastEl.textContent=text;
+    toastEl.className="toast "+(good?"good":"bad");
+    void toastEl.offsetWidth;
+    toastEl.classList.add("show");
+  }
+  function updateHud(){
+    hudScore.textContent=score;
+    hudCorrect.textContent=correct+"/"+asked;
+    hudStreak.textContent=streak;
+    hudStreakChip.classList.toggle("hot",streak>=3);
+    hudTime.textContent=Math.floor(elapsed);
+  }
+
+  /* ---------- questions ---------- */
+  function newQuestion(){
+    var a,b,key,tries=0;
+    do{
+      a = selectedTable===0 ? rand(2,9) : selectedTable;
+      b = rand(2,10);
+      if(Math.random()<.5){ var tmp=a; a=b; b=tmp; }
+      key=a+"x"+b; tries++;
+    }while(key===lastKey && tries<8);
+    lastKey=key;
+    var ans=a*b;
+    var opts=[ans];
+    var cands=shuffle([ans+a,ans-a,ans+b,ans-b,ans+10,ans-10,(a+1)*b,a*(b+1),(a-1)*b,a*(b-1),ans+2,ans-2]);
+    for(var i=0;i<cands.length && opts.length<4;i++){
+      if(cands[i]>0 && opts.indexOf(cands[i])===-1) opts.push(cands[i]);
+    }
+    while(opts.length<4){ var extra=ans+rand(3,15); if(opts.indexOf(extra)===-1) opts.push(extra); }
+    current={a:a,b:b,ans:ans};
+    questionEl.innerHTML=a+" × "+b+" = <span class=\"qm\">؟</span>";
+    answersEl.innerHTML="";
+    shuffle(opts).forEach(function(v){
+      var btn=document.createElement("button");
+      btn.type="button"; btn.className="ans"; btn.textContent=v;
+      btn.addEventListener("click",function(){ answer(btn,v); });
+      answersEl.appendChild(btn);
+    });
+    feedbackEl.textContent=""; feedbackEl.className="feedback";
+    locked=false; qStart=performance.now();
+  }
+
+  function answer(btn,val){
+    if(state!=="racing" || locked) return;
+    locked=true; asked++;
+    var secs=(performance.now()-qStart)/1000;
+    var btns=answersEl.querySelectorAll(".ans");
+    if(val===current.ans){
+      correct++; streak++; if(streak>bestStreak) bestStreak=streak;
+      var gained=100+Math.max(0,Math.round(50-secs*6))+(streak-1)*10;
+      score+=gained;
+      playerV+=6.4+Math.min(streak,6)*0.45;
+      btn.classList.add("correct");
+      btns.forEach(function(x){ if(x!==btn) x.classList.add("dim"); x.disabled=true; });
+      var msg=praise[rand(0,praise.length-1)];
+      feedbackEl.textContent=msg+" +"+gained+" نقطة";
+      feedbackEl.className="feedback good";
+      showToast(msg,true);
+      sndCorrect();
+      updateHud();
+      later(function(){ if(state==="racing") newQuestion(); },620);
+    }else{
+      streak=0;
+      playerV=0; stallUntil=performance.now()+1100;
+      btn.classList.add("wrong");
+      btns.forEach(function(x){
+        x.disabled=true;
+        if(Number(x.textContent)===current.ans) x.classList.add("correct");
+        else if(x!==btn) x.classList.add("dim");
+      });
+      feedbackEl.textContent="مش مشكلة! الصح: "+current.a+" × "+current.b+" = "+current.ans;
+      feedbackEl.className="feedback bad";
+      showToast("أوبس! العربية وقفت",false);
+      sndWrong();
+      updateHud();
+      later(function(){ if(state==="racing") newQuestion(); },1500);
+    }
+  }
+
+  /* ---------- race loop ---------- */
+  function loop(ts){
+    rafId=requestAnimationFrame(loop);
+    if(!lastTs) lastTs=ts;
+    var dt=Math.min(.05,(ts-lastTs)/1000); lastTs=ts;
+    if(state!=="racing") return;
+    elapsed+=dt; /* accumulate frame time so the clock pauses if the tab is hidden */
+
+    /* player physics: gentle crawl + nitro impulse that decays */
+    var crawling = ts<stallUntil ? 0 : 0.28;
+    playerV*=Math.exp(-0.85*dt);
+    if(playerV<0.02) playerV=0;
+    playerP+=(crawling+playerV)*dt;
+
+    /* CPU rivals with gentle rubber-banding to keep it close */
+    cpu.forEach(function(c){
+      var wobble=1+0.22*Math.sin(elapsed*0.55+c.phase)+0.1*Math.sin(elapsed*1.7+c.phase*2);
+      var gap=playerP-c.p;
+      var band=1+Math.max(-.14,Math.min(.2,gap*0.006));
+      c.p+=c.base*wobble*band*dt;
+      setP(c.el,c.p);
+    });
+
+    setP(carPlayer,playerP);
+    carPlayer.classList.toggle("boost",playerV>2.2);
+    nitroFill.style.width=Math.min(100,playerV/9*100)+"%";
+    hudTime.textContent=Math.floor(elapsed);
+
+    if(playerP>=100){ finish(true); }
+    else if(cpu[0].p>=100 || cpu[1].p>=100){ finish(false); }
+  }
+
+  function resetRace(){
+    clearTimers();
+    playerP=0; playerV=0; stallUntil=0;
+    cpu[0].p=0; cpu[1].p=0;
+    cpu[0].base=1.3+Math.random()*0.08;
+    cpu[1].base=1.22+Math.random()*0.08;
+    score=0; asked=0; correct=0; streak=0; bestStreak=0; elapsed=0; lastKey="";
+    setP(carPlayer,0); setP(carCpu1,0); setP(carCpu2,0);
+    carPlayer.classList.remove("boost");
+    nitroFill.style.width="0%";
+    confettiEl.innerHTML="";
+    updateHud();
+  }
+
+  function startRace(){
+    ensureAudio();
+    resetRace();
+    state="countdown";
+    startPanel.classList.add("hidden");
+    resultPanel.classList.add("hidden");
+    quizPanel.classList.remove("hidden");
+    qTable.textContent = selectedTable===0 ? "كل الجداول" : "جدول "+selectedTable;
+    questionEl.innerHTML="استعد…";
+    answersEl.innerHTML=""; feedbackEl.textContent=""; feedbackEl.className="feedback";
+    scene.classList.remove("racing");
+    countdownEl.classList.add("show");
+    var seq=["3","2","1","انطلق!"];
+    seq.forEach(function(s,i){
+      later(function(){
+        countNum.textContent=s;
+        countNum.style.animation="none"; void countNum.offsetWidth; countNum.style.animation="";
+        if(i<3) beep(440,.16,"square",.1); else beep(880,.4,"square",.13);
+      },i*650);
+    });
+    later(function(){
+      countdownEl.classList.remove("show");
+      state="racing";
+      raceStart=performance.now(); lastTs=0;
+      scene.classList.add("racing");
+      newQuestion();
+    },seq.length*650);
+  }
+
+  function confetti(){
+    var colors=["#e63946","#ffd60a","#2f80ed","#22b573","#fb8500","#ff70a6"];
+    confettiEl.innerHTML="";
+    for(var i=0;i<70;i++){
+      var piece=document.createElement("i");
+      piece.style.left=(Math.random()*100)+"%";
+      piece.style.background=colors[i%colors.length];
+      piece.style.animationDuration=(1.6+Math.random()*1.6)+"s";
+      piece.style.animationDelay=(Math.random()*0.7)+"s";
+      if(Math.random()<.4) piece.style.borderRadius="50%";
+      confettiEl.appendChild(piece);
+    }
+    later(function(){ confettiEl.innerHTML=""; },4200);
+  }
+
+  function finish(won){
+    state="finished";
+    scene.classList.remove("racing");
+    carPlayer.classList.remove("boost");
+    if(won){ playerP=100; setP(carPlayer,100); }
+    var place = won ? 1 : 1 + cpu.filter(function(c){ return c.p>playerP; }).length;
+    var placeWord = place===1 ? "الأول" : (place===2 ? "التاني" : "التالت");
+    $("resultTitle").textContent = won ? "كسبت السباق يا بطل!" : "قربت أوي! خلصت "+placeWord;
+    $("resultSub").textContent = won
+      ? "عربيتك وصلت الأول — إنت ملك جدول الضرب"
+      : "المرة الجاية هتكسب، ركّز وجاوب أسرع شوية";
+    $("trophySvg").style.opacity = won ? "1" : ".45";
+    $("stScore").textContent=score;
+    $("stCorrect").textContent=correct+"/"+asked;
+    $("stStreak").textContent=bestStreak;
+    $("stTime").textContent=Math.round(elapsed);
+    $("shareNote").textContent="";
+    quizPanel.classList.add("hidden");
+    resultPanel.classList.remove("hidden");
+    if(won){ sndWin(); confetti(); showToast("مبروك يا بطل!",true); }
+    else { sndLose(); showToast("حظ أوفر المرة الجاية",false); }
+    resultPanel.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+
+  /* ---------- buttons ---------- */
+  $("startBtn").addEventListener("click",startRace);
+  $("againBtn").addEventListener("click",startRace);
+  $("changeTableBtn").addEventListener("click",function(){
+    state="idle"; resetRace();
+    resultPanel.classList.add("hidden");
+    quizPanel.classList.add("hidden");
+    startPanel.classList.remove("hidden");
+    scene.classList.remove("racing");
+  });
+  $("restartBtn").addEventListener("click",function(){
+    if(state==="racing" || state==="countdown" || state==="finished") startRace();
+  });
+
+  $("shareBtn").addEventListener("click",function(){
+    var tableTxt = selectedTable===0 ? "كل الجداول" : "جدول "+selectedTable;
+    var text="لعبت «سباق الجدول» ("+tableTxt+") وجبت "+score+" نقطة، وجاوبت صح "+correct+" من "+asked+"! تقدر تكسبني؟";
+    var note=$("shareNote");
+    if(navigator.share){
+      navigator.share({title:"سباق الجدول",text:text}).catch(function(){});
+    }else if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){
+        note.textContent="اتنسخت نتيجتك، الصقها وابعتها لصحابك";
+      },function(){ note.textContent=text; });
+    }else{
+      note.textContent=text;
+    }
+  });
+
+  /* keyboard 1-4 to answer */
+  document.addEventListener("keydown",function(e){
+    if(state!=="racing" || locked) return;
+    var n=parseInt(e.key,10);
+    if(n>=1 && n<=4){
+      var btns=answersEl.querySelectorAll(".ans");
+      if(btns[n-1]) btns[n-1].click();
+    }
+  });
+
+  updateHud();
+  rafId=requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
